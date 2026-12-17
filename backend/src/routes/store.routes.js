@@ -8,4 +8,6 @@ router.use(requireAuth);
 
 router.post("/", controller.createStore);
 
+router.get("/", controller.getMyStore);
+
 module.exports = router;
