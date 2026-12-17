@@ -1,6 +1,7 @@
 const express = require("express");
 const productsRoutes = require("./routes/products.routes");
 const authRoutes = require("./routes/auth.routes");
+const storeRoutes = require("./routes/store.routes");
 
 const app = express();
 
@@ -12,6 +13,7 @@ app.get("/health", (req, res) => {
 
 app.use("/products", productsRoutes);
 app.use("/auth", authRoutes);
+app.use("/store", storeRoutes);
 
 app.use((err, req, res, next) => {
     if (err.type === "entity.parse.failed") {
