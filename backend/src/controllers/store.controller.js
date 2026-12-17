@@ -1,3 +1,4 @@
+const db = require("../db");
 const { slugify } = require("../utils/slug");
 const { normalizeWhatsapp } = require("../utils/whatsapp");
 const NAME_MIN = 2;
@@ -15,7 +16,7 @@ function createStore(req, res) {
             error: `name must have between ${NAME_MIN} and ${NAME_MAX} characters`,
         });
     }
-    const slug = slugify(cleanName);
+    let slug = slugify(cleanName);
     if (!slug) {
         return res.status(400).json({ error: "name must have letters or numbers" });
     }
@@ -37,12 +38,38 @@ function createStore(req, res) {
         }
     }
 
-    res.status(201).json({
-        name: cleanName,
-        slug,
-        whatsapp: cleanWhatsapp,
-        description: cleanDescription,
-    });
+    const existing = db
+        .prepare("SELECT id FROM stores WHERE user_id = ?")
+        .get(req.userId);
+    if(existing) {
+        return res.status(409).json({ error: "you already have a store" });
+    }
+    const baseSlug = slug;
+    let counter = 2;
+    while (db.prepare("SELECT id FROM stores WHERE slug = ?").get(slug)) {
+        slug = `${baseSlug}-${counter}`;
+        counter++;
+    }
+    let result;
+    try {
+        result = db
+            .prepare(
+                "INSERT INTO stores (user_id, name, slug, whatsapp, description) VALUES (?, ?, ?, ?, ?)"
+            )
+            .run(req.userId, cleanName, slug, cleanWhatsapp, cleanDescription);
+        } catch (err) {
+            if (err.code === "SQLITE_CONSTRAINT_UNIQUE") {
+                return res.status(409).json({ error: "store could not be created, try again"});
+            }
+
+            console.error(err);
+            return res.status(500).json({ error: "internal server error "});
+        }
+        const store = db
+            .prepare("SELECT * FROM stores WHERE id = ?")
+            .get(result.lastInsertRowid);
+
+        res.status(201).json(store);
 }
 
 module.exports = { createStore };
