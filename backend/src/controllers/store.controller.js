@@ -82,4 +82,15 @@ function getMyStore(req, res) {
     res.json(store);
 }
 
-module.exports = { createStore, getMyStore };
+function updateStore(req,res) {
+    const store = db
+        .prepare("SELECT * FROM stores WHERE user_id = ?")
+        .get(req.userId);
+    if (!store) { 
+        return res.status(404).json({ error: "you do not have a store yet" });
+    }
+
+    res.json(store);
+}
+
+module.exports = { createStore, getMyStore, updateStore };

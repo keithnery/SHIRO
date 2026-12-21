@@ -10,4 +10,6 @@ router.post("/", controller.createStore);
 
 router.get("/", controller.getMyStore);
 
+router.put("/", controller.updateStore);
+
 module.exports = router;
