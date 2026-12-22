@@ -6,7 +6,7 @@ const NAME_MAX = 30;
 const DESCRIPTION_MAX = 1000;
 
 function validateStoreInput(body) {
-  const { name, whatsapp, description } = body || {};
+    const { name, whatsapp, description } = body || {};
 
   if (typeof name !== "string" || typeof whatsapp !== "string") {
     return { error: "name and whatsapp are required" };

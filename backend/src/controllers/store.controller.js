@@ -52,6 +52,7 @@ function getMyStore(req, res) {
     const store = db
         .prepare("SELECT * FROM stores WHERE user_id = ?")
         .get(req.userId);
+
     if (!store) {
         return res.status(404).json({ error: "you do not have a store yet" });
     }
@@ -62,11 +63,48 @@ function updateStore(req,res) {
     const store = db
         .prepare("SELECT * FROM stores WHERE user_id = ?")
         .get(req.userId);
+
     if (!store) { 
         return res.status(404).json({ error: "you do not have a store yet" });
     }
 
-    res.json(store);
+    const { error, data } = validateStoreInput(req.body);
+
+    if (error) {
+        return res.status(400).json({ error });
+    }
+
+    let slug = store.slug;
+
+    if (data.name !== store.name) {
+        slug = data.baseSlug;
+        let counter = 2;
+
+        while (
+            db
+                .prepare("SELECT id FROM stores WHERE slug = ? AND id != ?")
+                .get(slug, store.id)
+        ) {
+            slug = `${data.baseSlug}-${counter}`;
+            counter++;
+        }
+    }
+
+    try {
+        db.prepare(
+            "UPDATE stores SET name = ?, slug = ?, whatsapp = ?, description = ? WHERE id = ?"
+        ).run(data.name, slug, data.whatsapp, data.description, store.id);
+    } catch (err) {
+        if (err.code === "SQLITE_CONSTRAINT_UNIQUE") {
+            return res.status(409).json({ error: "store could not be updated, try again" });
+        }
+
+        console.error(err);
+        return res.status(500).json({ error: "internal server error" });
+    }
+
+    const updated = db.prepare("SELECT * FROM stores WHERE id = ?").get(store.id);
+    res.json(updated);
 }
 
 module.exports = { createStore, getMyStore, updateStore };
