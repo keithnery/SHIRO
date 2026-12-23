@@ -1,13 +1,30 @@
 const db = require("../db");
 
+function findMyStore(userId) {
+    return db.prepare("SELECT id FROM stores WHERE user_id = ?").get(userId);
+}
+
 function list(req, res) {
-    const products = db.prepare("SELECT * FROM products").all();
+    const store = findMyStore(req.userId);
+    if (!store) {
+        return res.status(404).json({ error: "you do not have a store yet"});
+    }
+
+    const products = db
+        .prepare("SELECT * FROM products WHERE store_id = ?")
+        .all(store.id);
+    
     res.json(products);
 }
 
 function getById(req, res) {
+    const store = findMyStore(req.userId);
+    if(!store) {
+        return res.status(404).json({ error: "you do not have a store yet" })
+    }
+
     const id = Number(req.params.id);
-    const product = db.prepare("SELECT * FROM products WHERE id = ?").get(id);
+    const product = db.prepare("SELECT * FROM products WHERE id = ? AND store_id = ? ").get(id, store.id);
 
     if (!product) {
         return res.status(404).json({ error: "product not found" });
@@ -17,15 +34,19 @@ function getById(req, res) {
 }
 
 function create(req, res) {
+    const store = findMyStore(req.userId);
+    if(!store) {
+        return res.status(404).json({ error: "you do not have a store yet" });
+    }
+    
     const { name, price, description } = req.body || {};
-
     if (!name || price === undefined) {
         return res.status(400).json({ error: "name and price are required" });
     }
 
     const result = db
-      .prepare("INSERT INTO products (name, price, description) VALUES (?, ?, ?)")
-      .run(name, price, description || "");
+      .prepare("INSERT INTO products (store_id, name, price, description) VALUES (?, ?, ?, ?)")
+      .run(store.id, name, price, description || "");
 
     const product = db
       .prepare("SELECT * FROM products WHERE id = ?")
@@ -35,9 +56,13 @@ function create(req, res) {
 }
 
 function update(req, res) {
-    const id = Number(req.params.id);
-    const product = db.prepare("SELECT * FROM products WHERE id = ?").get(id);
+    const store = findMyStore(req.userId);
+    if (!store) {
+        return res.status(404).json({ error: "you do not have a store yet" })
+    }
 
+    const id = Number(req.params.id);
+    const product = db.prepare("SELECT * FROM products WHERE id = ? AND store_id = ?").get(id, store.id);
     if (!product) {
         return res.status(404).json({ error: "product not found" });
     }
@@ -57,9 +82,12 @@ function update(req, res) {
 }
 
 function remove(req, res) {
+    const store = findMyStore(req.userId);
+    if(!store) {
+        return res.status(404).json({ error: "you do not have a store yet" })
+    }
     const id = Number(req.params.id);
-    const result = db.prepare("DELETE FROM products WHERE id = ?").run(id);
-
+    const result = db.prepare("DELETE FROM products WHERE id = ? AND store_id = ?").run(id, store.id);
     if (result.changes === 0) {
         return res.status(404).json({ error: "product not found" });
     }
